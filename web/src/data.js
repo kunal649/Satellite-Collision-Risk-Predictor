@@ -1,0 +1,273 @@
+export const report = {
+  title: "Satellite Collision Risk Prediction Using Machine Learning on Conjunction Data Messages",
+  institution: "Maharaja Surajmal Institute of Technology",
+  affiliation: "Guru Gobind Singh Indraprastha University, Delhi",
+  date: "November 2026",
+  supervisor: "Ms. Anjali Baliyan",
+  hod: "Dr. Upma Singh",
+  team: [
+    { name: "Aryan Kumar", roll: "00496302823", role: "FastAPI serving, JSON schemas, inference endpoints" },
+    { name: "Dhruv Sahoo", roll: "01896302823", role: "XGBoost, SMOTE, F2 threshold tuning, baseline evaluation" },
+    { name: "Kunal Vashisht", roll: "03096302823", role: "Dataset cleaning, imputation, sequence feature engineering" },
+  ],
+};
+
+export const headline = {
+  f2: 0.473,
+  f2Baseline: 0.327,
+  precision: 0.318,
+  precisionBaseline: 0.127,
+  recall: 0.538,
+  accuracy: 0.987,
+  accuracyBaseline: 0.967,
+  fp: 15,
+  fpBaseline: 48,
+  tp: 7,
+  fn: 6,
+  tn: 1631,
+  tnBaseline: 1598,
+  positives: 13,
+  testEvents: 1659,
+  lowRisk: 1646,
+  prevalence: 0.78,
+  threshold: 0.15,
+  riskCutoff: -6.0,
+  fpReduction: 68.75,
+};
+
+export const metricsComparison = [
+  { metric: "Precision", baseline: 0.127, model: 0.318 },
+  { metric: "Recall", baseline: 0.538, model: 0.538 },
+  { metric: "F2-score", baseline: 0.327, model: 0.473 },
+  { metric: "Accuracy", baseline: 0.967, model: 0.987 },
+];
+
+export const confusion = [
+  { label: "True negatives", baseline: 1598, model: 1631 },
+  { label: "False alarms", baseline: 48, model: 15 },
+  { label: "Missed threats", baseline: 6, model: 6 },
+  { label: "Caught threats", baseline: 7, model: 7 },
+];
+
+export const features = [
+  { rank: 1, name: "risk", category: "Latest CDM risk", score: 0.31, note: "Latest log10 collision probability near TCA" },
+  { rank: 2, name: "c_sigma_r_mean", category: "Engineered sequence", score: 0.033, note: "Mean chaser radial position uncertainty" },
+  { rank: 3, name: "risk_delta", category: "Engineered sequence", score: 0.023, note: "Change in risk across successive updates" },
+  { rank: 4, name: "c_sigma_ndot", category: "Chaser velocity uncertainty", score: 0.017, note: "Normal velocity uncertainty" },
+  { rank: 5, name: "miss_distance", category: "Encounter geometry", score: 0.017, note: "Predicted separation at TCA" },
+  { rank: 6, name: "first_miss_dist", category: "Engineered sequence", score: 0.016, note: "Miss distance on the first CDM" },
+  { rank: 7, name: "t_ctdot_n", category: "Target covariance", score: 0.016, note: "Transverse-velocity / normal-position correlation" },
+  { rank: 8, name: "c_ctdot_t", category: "Chaser covariance", score: 0.016, note: "Transverse velocity / transverse position correlation" },
+  { rank: 9, name: "c_object_type_DEBRIS", category: "Categorical", score: 0.014, note: "Chaser is an unmaneuverable debris fragment" },
+  { rank: 10, name: "c_weighted_rms", category: "Orbit determination", score: 0.014, note: "Weighted RMS of the chaser sensor fit" },
+  { rank: 11, name: "cdm_count", category: "Engineered sequence", score: 0.014, note: "Number of CDM updates in the sequence" },
+  { rank: 12, name: "c_j2k_sma", category: "Orbital element", score: 0.013, note: "Chaser semi-major axis in J2000 (km)" },
+];
+
+export const categories = [
+  { name: "Event & timeline", examples: "event_id, mission_id, time_to_tca", meaning: "Sequence identity, mission, and time remaining until closest approach" },
+  { name: "Relative geometry", examples: "miss_distance, relative_speed, RTN position & velocity", meaning: "How close the two trajectories pass at TCA" },
+  { name: "Collision risk", examples: "risk, max_risk_estimate, max_risk_scaling", meaning: "Base-10 log of estimated collision probability" },
+  { name: "Uncertainties", examples: "c_sigma_r/t/n and velocity sigmas", meaning: "One-sigma RTN position and velocity errors" },
+  { name: "Covariance correlations", examples: "c_ct_r, t_ctdot_n, cross-terms", meaning: "Orientation and skew of the 6×6 uncertainty ellipsoid" },
+  { name: "Orbital elements", examples: "c_j2k_sma, ecc, inc, apo/peri altitudes", meaning: "Regime and altitude band of each object" },
+  { name: "Orbit determination", examples: "weighted_rms, obs_used, residuals", meaning: "Whether the state is backed by dense, clean tracks" },
+  { name: "Object type", examples: "DEBRIS, PAYLOAD, ROCKET BODY, UNKNOWN", meaning: "One-hot encoded physical class of the chaser" },
+];
+
+export const engineered = [
+  { name: "risk_delta", definition: "risk_latest − risk_prev", value: "Separates escalating risk from early false alarms that decay as covariance shrinks" },
+  { name: "first_miss_dist", definition: "miss_distance on the first CDM", value: "Initial geometric separation before covariance contraction changes the probability" },
+  { name: "cdm_count", definition: "Updates for the event up to the cutoff", value: "Persistent close approaches draw denser tracking tasking" },
+  { name: "c_sigma_r_mean", definition: "Mean of chaser c_sigma_r across the sequence", value: "Average radial tracking precision, which governs overlap probability in LEO" },
+];
+
+export const pipeline = [
+  { pill: "thinking", label: "Thinking", title: "Group the sequence", body: "CDMs that share an event_id are sorted by time_to_tca before any split, so one conjunction never lands in both train and test." },
+  { pill: "grep", label: "Grepping", title: "Engineer the dynamics", body: "Each sequence collapses to the latest state plus risk_delta, first_miss_dist, cdm_count, and c_sigma_r_mean." },
+  { pill: "read", label: "Reading", title: "Fit only on train", body: "Median imputation and one-hot encoding are fit on the training split. SMOTE runs only there. The 1,659-event hold-out stays real." },
+  { pill: "edit", label: "Editing", title: "Tune for F2", body: "XGBoost probabilities are swept from 0.05 to 0.95. The cutoff that maximizes F2 is locked before the test set is scored. This run uses τ = 0.15." },
+  { pill: "done", label: "Done", title: "Serve the artifact", body: "Preprocessor, model, and threshold ship together in collision_model_pipeline.joblib, scored by main.py and the FastAPI routes." },
+];
+
+export const sampleEvents = [
+  {
+    id: "8776",
+    actual: "HIGH RISK",
+    probability: 0.9738551378250122,
+    prediction: "HIGH RISK",
+    threshold: 0.15,
+    risk: -6.018,
+    miss: 4121,
+    speed: 14695,
+    tcaDays: 2.21,
+    cdm: 15,
+    r: 335.6,
+    t: 721.3,
+    n: 4044.4,
+    vr: 21.7,
+    vt: -14467.2,
+    vn: 2581.7,
+    tSma: 7182.38,
+    cSma: 7256.53,
+    tInc: 98.53,
+    cInc: 98.98,
+    outcome: "True positive",
+  },
+  {
+    id: "12992",
+    actual: "HIGH RISK",
+    probability: 0.11571034789085388,
+    prediction: "LOW RISK",
+    threshold: 0.15,
+    risk: -6.354,
+    miss: 1396,
+    speed: 14895,
+    tcaDays: 2.12,
+    cdm: 15,
+    r: 254.2,
+    t: 210.5,
+    n: 1356.9,
+    vr: 393.6,
+    vt: -14718.7,
+    vn: 2256.7,
+    tSma: 7208.1,
+    cSma: 7602.86,
+    tInc: 98.62,
+    cInc: 65.8,
+    outcome: "False negative",
+  },
+  {
+    id: "12769",
+    actual: "HIGH RISK",
+    probability: 0.8613074421882629,
+    prediction: "HIGH RISK",
+    threshold: 0.15,
+    risk: -5.668,
+    miss: 10257,
+    speed: 10264,
+    tcaDays: 2.07,
+    cdm: 7,
+    r: -90.0,
+    t: 7572.6,
+    n: -6919.0,
+    vr: -172.2,
+    vt: -6923.2,
+    vn: -7575.8,
+    tSma: 7169.1,
+    cSma: 7491.52,
+    tInc: 98.53,
+    cInc: 85.51,
+    outcome: "True positive",
+  },
+  {
+    id: "4727",
+    actual: "LOW RISK",
+    probability: 0.0006906306953169405,
+    prediction: "LOW RISK",
+    threshold: 0.15,
+    risk: -17.337,
+    miss: 1784,
+    speed: 10009,
+    tcaDays: 2.35,
+    cdm: 14,
+    r: 318.6,
+    t: -1313.2,
+    n: 1164.8,
+    vr: 65.3,
+    vt: -6637.2,
+    vn: -7492.6,
+    tSma: 6995.99,
+    cSma: 7010.95,
+    tInc: 97.85,
+    cInc: 98.58,
+    outcome: "True negative",
+  },
+  {
+    id: "1109",
+    actual: "LOW RISK",
+    probability: 0.0031495585571974516,
+    prediction: "LOW RISK",
+    threshold: 0.15,
+    risk: -23.943,
+    miss: 753,
+    speed: 14322,
+    tcaDays: 2.14,
+    cdm: 10,
+    r: 177.6,
+    t: 180.3,
+    n: 710.0,
+    vr: -73.2,
+    vt: -13876.7,
+    vn: 3546.9,
+    tSma: 7188.26,
+    cSma: 7049.48,
+    tInc: 98.63,
+    cInc: 98.88,
+    outcome: "True negative",
+  },
+];
+
+export const demoMetrics = [
+  { metric: "Accuracy", value: "0.8000", note: "4 of 5 sample events" },
+  { metric: "Precision", value: "1.0000", note: "Every positive alert was a true threat" },
+  { metric: "Recall", value: "0.6667", note: "2 of 3 high-risk events" },
+  { metric: "F1-score", value: "0.8000", note: "Harmonic mean on the demo payload" },
+  { metric: "F2-score", value: "0.7143", note: "Recall-weighted score on 5 events" },
+  { metric: "Confusion", value: "2 / 1 / 0 / 2", note: "TP, FN, FP, TN" },
+];
+
+export const questions = [
+  {
+    q: "Does sequence context beat the latest risk?",
+    a: "The XGBoost model matches the naive last-risk baseline on recall and beats it on false alarms. Latest risk remains the dominant feature (importance ~0.310), and the four engineered sequence features all land in the top 12.",
+  },
+  {
+    q: "Do training-only SMOTE and an F2 cutoff cut false alarms without losing sensitivity?",
+    a: "Yes on this split. False positives fall from 48 to 15. Recall stays at 0.538 (7 of 13). Precision rises from 0.127 to 0.318 and F2 from 0.327 to 0.473.",
+  },
+  {
+    q: "Do the learned features match orbital intuition?",
+    a: "The ranking follows tracking practice: latest risk, mean radial uncertainty, risk change, velocity uncertainty, and miss distance. Split-gain is statistical utility, and several covariance terms are collinear.",
+  },
+];
+
+export const limitations = [
+  { title: "Thirteen positive test events", body: "Each high-risk case is about 7.7 points of recall. Missing or catching two borderline events moves recall between 0.385 and 0.692." },
+  { title: "One stratified split", body: "Metrics come from a single hold-out (random_state=42), not repeated k-fold, so the estimate depends on which conjunctions landed in test." },
+  { title: "Uncalibrated probabilities", body: "SMOTE shifts the class prior. Raw scores are not collision probabilities until Platt or isotonic calibration is applied." },
+  { title: "Early-window noise", body: "Days before TCA, wide radar ellipsoids hide the true miss geometry. A tabular model cannot invent sensor precision that is not there." },
+  { title: "Synthetic states may be unphysical", body: "SMOTE interpolates linearly. Position, velocity, and covariance are coupled by nonlinear dynamics, so some synthetic neighbors are not real orbits." },
+  { title: "2015–2019 LEO only", body: "Behavior can change in MEO or GEO, on newer sensors, or on mega-constellations that maneuver often." },
+];
+
+export const future = [
+  "Repeated stratified k-fold (for example 5×5) so F2 intervals shrink around the rare positive class.",
+  "A leakage-free bake-off of LightGBM, Random Forest, LSTM, GRU, and a temporal transformer.",
+  "Platt or isotonic calibration, plus a full precision-recall curve for different mission tolerances.",
+  "Lead-time slices at 72, 48, and 24 hours before TCA.",
+  "Class-weighted XGBoost and focal loss compared with SMOTE, to avoid synthetic orbits.",
+  "Docker, stricter request validation, and automated tests around the FastAPI service.",
+  "Shadow-mode runs beside physics-based screening before any live dashboard use.",
+];
+
+export const references = [
+  "Uriot et al., “Spacecraft collision avoidance challenge,” Astrodynamics, 2021.",
+  "Tulczyjew et al., “Predicting risk of satellite collisions using machine learning,” Journal of Space Safety Engineering, 2021.",
+  "Kalyanaraman et al., “Machine learning-based risk classification of space debris conjunction events,” EPJ Web of Conferences, 2026.",
+  "Catulo, Soares, and Guimarães, Bayesian collision-probability prediction, arXiv:2311.10633, 2023.",
+  "Mashiku, Newman, and Highsmith, NASA CARA compendium for AI/ML collision avoidance, AMOS, 2025.",
+  "Puente et al., “Satellite Orbit Prediction Using Big Data and Soft Computing,” Mathematics, 2021.",
+  "ESA Kelvins Spacecraft Collision Avoidance Challenge dataset.",
+  "Chen and Guestrin, “XGBoost: A Scalable Tree Boosting System,” KDD, 2016.",
+  "Chawla et al., “SMOTE,” Journal of Artificial Intelligence Research, 2002.",
+  "Lemaître, Nogueira, and Aridas, “Imbalanced-learn,” JMLR, 2017.",
+];
+
+export const literature = [
+  { study: "Uriot / ESA Kelvins", scale: "~13,150 train, 2,170 test, 103 features", finding: "Latest risk is already a hard baseline as uncertainty collapses near TCA." },
+  { study: "Tulczyjew et al.", scale: "Kelvins sequences, 7th of 97", finding: "Hundreds of CDMs a week; about two events per spacecraft need a maneuver." },
+  { study: "Kalyanaraman et al.", scale: "14,657 real CDMs", finding: "Plain random forest: 99.44% accuracy, zero recall. SMOTE + F2 lifted recall to 1.00 on their split." },
+  { study: "Catulo et al.", scale: "Sequential CDMs", finding: "A persistence forecast of the latest risk is surprisingly strong." },
+  { study: "NASA CARA", scale: ">450,000 CDMs, 2015–2018", finding: "ML did not consistently beat physics methods. Use it as analyst support." },
+];
